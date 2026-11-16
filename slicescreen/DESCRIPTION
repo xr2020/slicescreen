@@ -1,0 +1,25 @@
+Package: slicescreen
+Type: Package
+Title: Sliced Gehan Screening for Ultrahigh-Dimensional Censored Survival Data
+Version: 0.1.0
+Authors@R: c(
+    person("Qinying", "He", role = "aut", email = "heqy83@scau.edu.cn"),
+    person("Jinfeng", "Xu", role = c("aut", "cre"),
+           email = "jinfenxu@cityu.edu.hk"))
+Description: Model-free marginal variable screening for right-censored
+    survival data with ultrahigh-dimensional covariates. The sliced Gehan
+    screening (SCS) utility partitions the time axis into slices and
+    aggregates squared within-slice Gehan statistics, which detects covariates
+    whose effects change sign or are confined to part of the follow-up. With
+    one slice it reduces to the Gehan rank screening of Xu, Li and Ying (2020)
+    <doi:10.1111/sjos.12458>, which is also implemented, together with
+    marginal Cox score screening. Censoring may depend on covariates.
+URL: https://github.com/xr2020/slicescreen
+BugReports: https://github.com/xr2020/slicescreen/issues
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports: Rcpp (>= 1.0.0), stats
+LinkingTo: Rcpp
+Suggests: testthat (>= 3.0.0), survival, bujar
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1

@@ -1,0 +1,25 @@
+# Manuscript (not yet accepted), source PDFs and private files
+paper/
+Author_information.txt
+P3_SJS_Xu.pdf
+slice_cvs.pdf
+mathematics-2652383_v1/
+.DS_Store
+# R / build artefacts
+*.o
+*.so
+*.tar.gz
+slicescreen.Rcheck/
+.Rhistory
+# LaTeX build files
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/*.bbl
+paper/*.blg
+# logs
+simulations/results_log.txt
+realdata/results_log.txt
