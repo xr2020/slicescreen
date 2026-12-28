@@ -118,7 +118,8 @@ gehan_at_zero <- function(time, status, z) {
 # For Example 4 choose the change point t0 (and theta jointly) so that the
 # Gehan contrast of the crossing covariates vanishes: their effect is then
 # invisible to any statistic that integrates over the whole time axis.
-calibrate_tv <- function(example, censoring, cp, rho, N = 2e5, seed = 1) {
+calibrate_tv <- function(example, censoring, cp, rho, N = 2e5, seed = 1,
+                         t0_range = c(0.05, 5)) {
   t0 <- 0.5
   for (it in 1:4) {
     theta <- calibrate_theta(example, "none", censoring, cp, rho, N, seed, t0)
@@ -131,7 +132,7 @@ calibrate_tv <- function(example, censoring, cp, rho, N = 2e5, seed = 1) {
       C <- U * theta * a
       gehan_at_zero(pmin(Y, C), as.integer(Y <= C), Z[, 21])
     }
-    t0 <- exp(uniroot(f, c(log(0.05), log(5)), tol = 1e-6)$root)
+    t0 <- exp(uniroot(f, log(t0_range), tol = 1e-6)$root)
   }
   list(theta = theta, t0 = t0)
 }
