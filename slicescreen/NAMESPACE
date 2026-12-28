@@ -2,6 +2,7 @@
 
 export(min_model_size)
 export(null_moments)
+export(null_moments_pattern)
 export(screen_surv)
 export(scs_plus_utility)
 export(scs_utility)
