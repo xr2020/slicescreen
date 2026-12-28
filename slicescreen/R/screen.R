@@ -91,18 +91,33 @@ scs_utility <- function(time, status, Z, K = 3, edges = NULL) {
 #'   \rfloor}.
 #' @param B number of permutations for the null standardisation used by
 #'   \code{"scsplus"}.
+#' @param null standardisation used by \code{"scsplus"}; see
+#'   \code{\link{scs_plus_utility}}.
+#' @details For \code{"scsplus"} the results are insensitive to \code{K}
+#'   between 3 and 8; \code{K = 2} is not recommended. For \code{"scs"},
+#'   \code{K = 3} is a safe choice and each slice should contain at least
+#'   about 15 events; a warning is given otherwise.
 #' @return a list with \code{selected} (column indices, best first),
 #'   \code{utility} and \code{rank} (rank of each covariate, 1 = best).
 #' @export
 screen_surv <- function(time, status, Z,
                         method = c("scsplus", "scs", "gr", "pl"),
-                        K = 4, d = NULL, edges = NULL, B = 200) {
-  method <- match.arg(method)
+                        K = 4, d = NULL, edges = NULL, B = 500,
+                        null = c("auto", "common", "pattern")) {
+  method <- match.arg(method); null <- match.arg(null)
   dat <- check_inputs(time, status, Z)
   n <- length(dat$time)
   if (is.null(d)) d <- floor(n / log(n))
+  Kuse <- if (is.null(edges)) K else length(edges) + 1L
+  if (method == "scs" && sum(dat$status) / Kuse < 15)
+    warning(sprintf(paste0("only %.1f events per slice; the sliced utility ",
+      "loses power below about 15. Consider K = %d or method = \"scsplus\"."),
+      sum(dat$status) / Kuse, max(1L, floor(sum(dat$status) / 15))), call. = FALSE)
+  if (method == "scsplus" && Kuse == 2)
+    warning("K = 2 can miss effects that reverse away from the median event ",
+            "time; K = 3 or 4 is recommended.", call. = FALSE)
   util <- switch(method,
-    scsplus = scs_plus_utility(dat$time, dat$status, dat$Z, K, edges, B)$utility,
+    scsplus = scs_plus_utility(dat$time, dat$status, dat$Z, K, edges, B, null)$utility,
     scs = scs_utility(dat$time, dat$status, dat$Z, K, edges)$scs,
     gr  = scs_utility(dat$time, dat$status, dat$Z, K = 1)$gr,
     pl  = cox_score_screen(dat$Z, dat$time, dat$status))
@@ -127,7 +142,7 @@ screen_surv <- function(time, status, Z,
 #' @return list with the null means and standard deviations of the sliced
 #'   (\code{scs}) and unsliced (\code{gr}) utilities.
 #' @export
-null_moments <- function(time, status, K = 4, edges = NULL, B = 200) {
+null_moments <- function(time, status, K = 4, edges = NULL, B = 500) {
   n <- length(time)
   P <- vapply(seq_len(B), function(b) as.numeric(sample.int(n)), numeric(n))
   u <- scs_utility(time, status, P, K = K, edges = edges)
@@ -135,29 +150,112 @@ null_moments <- function(time, status, K = 4, edges = NULL, B = 200) {
        gr = c(mean = mean(u$gr), sd = stats::sd(u$gr)))
 }
 
-#' Combined sliced and unsliced Gehan screening (SCS+)
+#' Tie pattern of a covariate
 #'
-#' Ranks covariates by \eqn{\max\{T_k^{GR}, T_k^{SCS}\}}, where each
-#' \eqn{T} is the utility centred and scaled by its permutation null moments
-#' (\code{\link{null_moments}}). The unsliced Gehan utility of Xu, Li and
-#' Ying (2020) is most powerful for effects that act in one direction
-#' throughout follow-up, the sliced utility for effects that change sign or
-#' are confined to part of the follow-up; the combined rule keeps both.
+#' The sizes of the groups of tied values of \code{z}, in increasing order of
+#' the values. Under independence of \eqn{Z_k} and \eqn{(Y, C)}, the
+#' permutation null distribution of the Gehan-type utilities of \eqn{Z_k}
+#' depends on \eqn{Z_k} only through this pattern.
+#' @param z numeric vector.
+#' @return integer vector of group sizes (all ones for a covariate without
+#'   ties).
+#' @keywords internal
+tie_pattern <- function(z) tabulate(match(z, sort(unique(z))))
+
+#' Null moments for each tie pattern
+#'
+#' For each distinct tie pattern among the columns of \code{Z}, estimates the
+#' permutation null mean and standard deviation of the sliced and unsliced
+#' utilities from \code{B} random permutations of a pseudo-covariate with
+#' that pattern.
 #'
 #' @inheritParams null_moments
 #' @param Z \eqn{n \times p} covariate matrix.
+#' @param max_levels columns with at most this many distinct values get a
+#'   pattern-specific null; all other columns share the null of a continuous
+#'   covariate.
+#' @return list of four length-\eqn{p} vectors \code{gr_mean}, \code{gr_sd},
+#'   \code{scs_mean}, \code{scs_sd}, and the number of distinct patterns
+#'   \code{n_patterns}.
+#' @export
+null_moments_pattern <- function(time, status, Z, K = 4, edges = NULL,
+                                 B = 500, max_levels = 10) {
+  Z <- as.matrix(Z); n <- nrow(Z); p <- ncol(Z)
+  if (is.null(edges)) edges <- slice_edges(time, status, K)
+  nlev <- apply(Z, 2, function(z) length(unique(z)))
+  key <- rep("continuous", p)
+  disc <- which(nlev <= max_levels)
+  pats <- list()
+  for (k in disc) {
+    tp <- tie_pattern(Z[, k]); kk <- paste(tp, collapse = "-")
+    key[k] <- kk; pats[[kk]] <- tp
+  }
+  out <- list(gr_mean = numeric(p), gr_sd = numeric(p),
+              scs_mean = numeric(p), scs_sd = numeric(p))
+  cont <- key == "continuous"
+  if (any(cont)) {
+    nm <- null_moments(time, status, edges = edges, B = B)
+    out$gr_mean[cont] <- nm$gr[["mean"]]; out$gr_sd[cont] <- nm$gr[["sd"]]
+    out$scs_mean[cont] <- nm$scs[["mean"]]; out$scs_sd[cont] <- nm$scs[["sd"]]
+  }
+  for (kk in names(pats)) {
+    base <- rep(seq_along(pats[[kk]]), pats[[kk]])
+    P <- vapply(seq_len(B), function(b) as.numeric(base[sample.int(n)]), numeric(n))
+    u <- scs_utility(time, status, P, edges = edges)
+    idx <- key == kk
+    out$gr_mean[idx] <- mean(u$gr); out$gr_sd[idx] <- stats::sd(u$gr)
+    out$scs_mean[idx] <- mean(u$scs); out$scs_sd[idx] <- stats::sd(u$scs)
+  }
+  out$n_patterns <- length(pats) + any(cont)
+  out
+}
+
+#' Combined sliced and unsliced Gehan screening (SCS+)
+#'
+#' Ranks covariates by \eqn{\max\{T_k^{GR}, T_k^{SCS}\}}, where each
+#' \eqn{T} is the utility centred and scaled by its permutation null moments.
+#' The unsliced Gehan utility of Xu, Li and Ying (2020) is most powerful for
+#' effects that act in one direction throughout follow-up, the sliced utility
+#' for effects that change sign or are confined to part of the follow-up; the
+#' combined rule keeps both.
+#'
+#' @inheritParams null_moments
+#' @param Z \eqn{n \times p} covariate matrix.
+#' @param null how to standardise. \code{"common"}: one null for all
+#'   covariates, exact for covariates without ties
+#'   (\code{\link{null_moments}}). \code{"pattern"}: a separate null for each
+#'   tie pattern among covariates with at most \code{max_levels} distinct
+#'   values (\code{\link{null_moments_pattern}}), which is exact for discrete
+#'   covariates such as mutation indicators or genotypes. \code{"auto"}
+#'   (default) uses \code{"pattern"} when some covariate has at most
+#'   \code{max_levels} distinct values and \code{"common"} otherwise.
+#' @param max_levels see \code{\link{null_moments_pattern}}.
 #' @return list with the combined \code{utility}, the standardised
 #'   components \code{t_gr} and \code{t_scs}, and the raw utilities.
 #' @export
-scs_plus_utility <- function(time, status, Z, K = 4, edges = NULL, B = 200) {
+scs_plus_utility <- function(time, status, Z, K = 4, edges = NULL, B = 500,
+                             null = c("auto", "common", "pattern"),
+                             max_levels = 10) {
+  null <- match.arg(null)
   d <- check_inputs(time, status, Z)
   if (is.null(edges)) edges <- slice_edges(d$time, d$status, K)
   u <- scs_utility(d$time, d$status, d$Z, edges = edges)
-  nm <- null_moments(d$time, d$status, edges = edges, B = B)
-  t_gr <- (u$gr - nm$gr[["mean"]]) / nm$gr[["sd"]]
-  t_scs <- (u$scs - nm$scs[["mean"]]) / nm$scs[["sd"]]
+  if (null == "auto")
+    null <- if (any(apply(d$Z, 2, function(z) length(unique(z))) <= max_levels))
+      "pattern" else "common"
+  if (null == "common") {
+    nm <- null_moments(d$time, d$status, edges = edges, B = B)
+    t_gr <- (u$gr - nm$gr[["mean"]]) / nm$gr[["sd"]]
+    t_scs <- (u$scs - nm$scs[["mean"]]) / nm$scs[["sd"]]
+  } else {
+    nm <- null_moments_pattern(d$time, d$status, d$Z, edges = edges, B = B,
+                               max_levels = max_levels)
+    t_gr <- (u$gr - nm$gr_mean) / nm$gr_sd
+    t_scs <- (u$scs - nm$scs_mean) / nm$scs_sd
+  }
+  t_gr[!is.finite(t_gr)] <- -Inf; t_scs[!is.finite(t_scs)] <- -Inf  # constant columns
   list(utility = pmax(t_gr, t_scs), t_gr = t_gr, t_scs = t_scs,
-       scs = u$scs, gr = u$gr, edges = edges)
+       scs = u$scs, gr = u$gr, edges = edges, null = null)
 }
 
 #' Minimum model size
