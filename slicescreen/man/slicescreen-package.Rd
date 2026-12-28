@@ -8,12 +8,21 @@
 \description{
 Model-free marginal variable screening for right-censored survival data with ultrahigh-dimensional covariates. The sliced Gehan screening (SCS) utility partitions the time axis into slices and aggregates squared within-slice Gehan statistics, which detects covariates whose effects change sign or are confined to part of the follow-up. With one slice it reduces to the Gehan rank screening of Xu, Li and Ying (2020) \doi{10.1111/sjos.12458}, which is also implemented, together with marginal Cox score screening. Censoring may depend on covariates.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/xr2020/slicescreen}
+  \item Report bugs at \url{https://github.com/xr2020/slicescreen/issues}
+}
+
+}
 \author{
-\strong{Maintainer}: Package Maintainer \email{maintainer@example.org}
+\strong{Maintainer}: Jinfeng Xu \email{jinfenxu@cityu.edu.hk}
 
 Authors:
 \itemize{
-  \item Package Maintainer \email{maintainer@example.org}
+  \item Jinfeng Xu \email{jinfenxu@cityu.edu.hk}
+  \item Qinying He \email{heqy83@scau.edu.cn}
 }
 
 }

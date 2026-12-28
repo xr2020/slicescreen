@@ -4,7 +4,7 @@
 \alias{null_moments}
 \title{Null standardisation of the Gehan-type utilities}
 \usage{
-null_moments(time, status, K = 4, edges = NULL, B = 200)
+null_moments(time, status, K = 4, edges = NULL, B = 500)
 }
 \arguments{
 \item{time}{observed times.}

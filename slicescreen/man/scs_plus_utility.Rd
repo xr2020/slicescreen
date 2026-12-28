@@ -4,7 +4,16 @@
 \alias{scs_plus_utility}
 \title{Combined sliced and unsliced Gehan screening (SCS+)}
 \usage{
-scs_plus_utility(time, status, Z, K = 4, edges = NULL, B = 200)
+scs_plus_utility(
+  time,
+  status,
+  Z,
+  K = 4,
+  edges = NULL,
+  B = 500,
+  null = c("auto", "common", "pattern"),
+  max_levels = 10
+)
 }
 \arguments{
 \item{time}{observed times.}
@@ -19,6 +28,17 @@ scs_plus_utility(time, status, Z, K = 4, edges = NULL, B = 200)
 quantiles from \code{\link{slice_edges}}.}
 
 \item{B}{number of permutations.}
+
+\item{null}{how to standardise. \code{"common"}: one null for all
+covariates, exact for covariates without ties
+(\code{\link{null_moments}}). \code{"pattern"}: a separate null for each
+tie pattern among covariates with at most \code{max_levels} distinct
+values (\code{\link{null_moments_pattern}}), which is exact for discrete
+covariates such as mutation indicators or genotypes. \code{"auto"}
+(default) uses \code{"pattern"} when some covariate has at most
+\code{max_levels} distinct values and \code{"common"} otherwise.}
+
+\item{max_levels}{see \code{\link{null_moments_pattern}}.}
 }
 \value{
 list with the combined \code{utility}, the standardised
@@ -26,9 +46,9 @@ list with the combined \code{utility}, the standardised
 }
 \description{
 Ranks covariates by \eqn{\max\{T_k^{GR}, T_k^{SCS}\}}, where each
-\eqn{T} is the utility centred and scaled by its permutation null moments
-(\code{\link{null_moments}}). The unsliced Gehan utility of Xu, Li and
-Ying (2020) is most powerful for effects that act in one direction
-throughout follow-up, the sliced utility for effects that change sign or
-are confined to part of the follow-up; the combined rule keeps both.
+\eqn{T} is the utility centred and scaled by its permutation null moments.
+The unsliced Gehan utility of Xu, Li and Ying (2020) is most powerful for
+effects that act in one direction throughout follow-up, the sliced utility
+for effects that change sign or are confined to part of the follow-up; the
+combined rule keeps both.
 }

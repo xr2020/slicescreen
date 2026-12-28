@@ -12,7 +12,8 @@ screen_surv(
   K = 4,
   d = NULL,
   edges = NULL,
-  B = 200
+  B = 500,
+  null = c("auto", "common", "pattern")
 )
 }
 \arguments{
@@ -37,6 +38,9 @@ quantiles from \code{\link{slice_edges}}.}
 
 \item{B}{number of permutations for the null standardisation used by
 \code{"scsplus"}.}
+
+\item{null}{standardisation used by \code{"scsplus"}; see
+\code{\link{scs_plus_utility}}.}
 }
 \value{
 a list with \code{selected} (column indices, best first),
@@ -45,4 +49,10 @@ a list with \code{selected} (column indices, best first),
 \description{
 Ranks covariates by a marginal screening utility and keeps the top
 \code{d}.
+}
+\details{
+For \code{"scsplus"} the results are insensitive to \code{K}
+  between 3 and 8; \code{K = 2} is not recommended. For \code{"scs"},
+  \code{K = 3} is a safe choice and each slice should contain at least
+  about 15 events; a warning is given otherwise.
 }
