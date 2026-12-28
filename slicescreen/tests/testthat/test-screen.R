@@ -70,3 +70,52 @@ test_that("SCS+ combines standardised utilities", {
   s <- screen_surv(time, status, Z, "scsplus", K = 4, d = 5)
   expect_true(1 %in% s$selected)
 })
+
+test_that("screen_surv warns about too few events per slice and K = 2", {
+  set.seed(7)
+  n <- 60
+  time <- rexp(n); status <- rbinom(n, 1, 0.5); Z <- matrix(rnorm(n * 20), n)
+  expect_warning(screen_surv(time, status, Z, method = "scs", K = 4),
+                 "events per slice")
+  expect_warning(screen_surv(time, status, Z, method = "scsplus", K = 2, B = 20),
+                 "K = 2")
+  expect_silent(screen_surv(time, status, Z, method = "scsplus", K = 3, B = 20))
+})
+
+test_that("tie-pattern null: auto equals common for continuous covariates", {
+  set.seed(11)
+  n <- 80; time <- rexp(n); status <- rbinom(n, 1, 0.7); Z <- matrix(rnorm(n * 10), n)
+  set.seed(1); a <- scs_plus_utility(time, status, Z, K = 4, B = 50)
+  set.seed(1); b <- scs_plus_utility(time, status, Z, K = 4, B = 50, null = "common")
+  expect_equal(a$null, "common")
+  expect_equal(a$utility, b$utility)
+})
+
+test_that("tie-pattern null moments match direct permutation of the covariate", {
+  set.seed(12)
+  n <- 60; time <- rexp(n); status <- rbinom(n, 1, 0.7)
+  z <- rbinom(n, 1, 0.3)
+  edges <- slice_edges(time, status, 3)
+  set.seed(2)
+  nm <- null_moments_pattern(time, status, cbind(z), edges = edges, B = 4000)
+  set.seed(3)
+  P <- replicate(4000, sample(z))
+  u <- scs_utility(time, status, P, edges = edges)
+  expect_equal(nm$scs_mean, mean(u$scs), tolerance = 0.05)
+  expect_equal(nm$scs_sd, sd(u$scs), tolerance = 0.08)
+  expect_equal(nm$gr_mean, mean(u$gr), tolerance = 0.05)
+})
+
+test_that("pattern standardisation centres discrete null covariates", {
+  set.seed(13)
+  n <- 100; time <- rexp(n); status <- rbinom(n, 1, 0.6)
+  Z <- cbind(matrix(rbinom(n * 100, 1, 0.15), n), matrix(rnorm(n * 100), n),
+             rep(1, n))
+  sp <- scs_plus_utility(time, status, Z, K = 4, B = 200, null = "pattern")
+  cm <- scs_plus_utility(time, status, Z, K = 4, B = 200, null = "common")
+  expect_true(all(is.finite(sp$utility[1:200])))
+  expect_equal(sp$utility[201], -Inf)
+  # pattern-standardised binary columns have mean near 0; common-standardised do not
+  expect_lt(abs(mean(sp$t_scs[1:100])), 0.35)
+  expect_gt(abs(mean(cm$t_scs[1:100])), 0.35)
+})
